@@ -75,10 +75,24 @@
     };
   });
 
-  // Phase 4: Main Player Character ("Kinetic Alchemist")
+  // Phase 5: Keyboard input state
+  const keys = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+  };
+
+  // Phase 4 & 5: Main Player Character ("Kinetic Alchemist")
   const player = {
     x: LOGICAL_WIDTH / 2,
     y: LOGICAL_HEIGHT / 2 + 78,
+    vx: 0,
+    vy: 0,
+    maxSpeed: 310,
+    acceleration: 14,
+    deceleration: 10,
+    tilt: 0,
     scale: 1,
     facing: 1,
     hoverOffset: 0,
@@ -86,30 +100,109 @@
     orbAngle: 0,
     corePulse: 0,
 
+    resetPosition() {
+      this.x = LOGICAL_WIDTH / 2;
+      this.y = LOGICAL_HEIGHT / 2 + 20;
+      this.vx = 0;
+      this.vy = 0;
+      this.tilt = 0;
+      this.facing = 1;
+    },
+
     update(dt, time) {
-      const targetX = LOGICAL_WIDTH / 2;
-      const targetY =
-        gameState.screen === "TITLE"
-          ? LOGICAL_HEIGHT / 2 + 78
-          : LOGICAL_HEIGHT / 2 + 20;
-      const targetScale = gameState.screen === "TITLE" ? 0.85 : 1.25;
+      if (gameState.screen === "TITLE") {
+        const targetX = LOGICAL_WIDTH / 2;
+        const targetY = LOGICAL_HEIGHT / 2 + 78;
+        const lerpFactor = Math.min(1, dt * 6);
+        this.x += (targetX - this.x) * lerpFactor;
+        this.y += (targetY - this.y) * lerpFactor;
+        this.vx = 0;
+        this.vy = 0;
+        this.tilt += (0 - this.tilt) * lerpFactor;
+        this.scale += (0.85 - this.scale) * lerpFactor;
+      } else {
+        this.scale += (1.25 - this.scale) * Math.min(1, dt * 8);
 
-      // Smoothly ease position and scale between Title and Playing views
-      const lerpFactor = Math.min(1, dt * 6);
-      this.x += (targetX - this.x) * lerpFactor;
-      this.y += (targetY - this.y) * lerpFactor;
-      this.scale += (targetScale - this.scale) * lerpFactor;
+        // Horizontal & vertical input vector
+        let inputX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        let inputY = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
 
-      // Character animations
-      this.hoverOffset = Math.sin(time * 2.4) * 6;
-      this.cloakWave = time * 3.6;
-      this.orbAngle = time * 1.9;
+        // Normalize diagonal movement
+        if (inputX !== 0 && inputY !== 0) {
+          const invSqrt2 = 1 / Math.SQRT2;
+          inputX *= invSqrt2;
+          inputY *= invSqrt2;
+        }
+
+        const targetVx = inputX * this.maxSpeed;
+        const targetVy = inputY * this.maxSpeed;
+
+        // Smooth acceleration & deceleration
+        const blendX = Math.min(
+          1,
+          dt * (inputX !== 0 ? this.acceleration : this.deceleration)
+        );
+        const blendY = Math.min(
+          1,
+          dt * (inputY !== 0 ? this.acceleration : this.deceleration)
+        );
+
+        this.vx += (targetVx - this.vx) * blendX;
+        this.vy += (targetVy - this.vy) * blendY;
+
+        if (Math.abs(this.vx) < 0.5 && inputX === 0) this.vx = 0;
+        if (Math.abs(this.vy) < 0.5 && inputY === 0) this.vy = 0;
+
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        // Update facing direction and subtle banking tilt
+        if (this.vx > 8) {
+          this.facing = 1;
+        } else if (this.vx < -8) {
+          this.facing = -1;
+        }
+        const targetTilt = (this.vx / this.maxSpeed) * 0.14;
+        this.tilt += (targetTilt - this.tilt) * Math.min(1, dt * 10);
+
+        // Restrict movement within the logical game area
+        const minX = 34 * this.scale;
+        const maxX = LOGICAL_WIDTH - 34 * this.scale;
+        const minY = 44 * this.scale;
+        const maxY = LOGICAL_HEIGHT - 46 * this.scale;
+
+        if (this.x < minX) {
+          this.x = minX;
+          this.vx = 0;
+        } else if (this.x > maxX) {
+          this.x = maxX;
+          this.vx = 0;
+        }
+
+        if (this.y < minY) {
+          this.y = minY;
+          this.vy = 0;
+        } else if (this.y > maxY) {
+          this.y = maxY;
+          this.vy = 0;
+        }
+      }
+
+      // Character animations (intensify slightly while moving)
+      const speedRatio = Math.min(
+        1,
+        Math.hypot(this.vx, this.vy) / this.maxSpeed
+      );
+      this.hoverOffset = Math.sin(time * 2.4) * (6 - speedRatio * 2.5);
+      this.cloakWave = time * (3.6 + speedRatio * 2.6);
+      this.orbAngle = time * (1.9 + speedRatio * 1.1);
       this.corePulse = 0.5 + 0.5 * Math.sin(time * 4.2);
     },
 
     draw(ctx, time) {
       ctx.save();
       ctx.translate(this.x, this.y + this.hoverOffset);
+      ctx.rotate(this.tilt);
       ctx.scale(this.scale * this.facing, this.scale);
 
       // 1. Arcane hover aura beneath character
@@ -685,7 +778,7 @@
     ctx.fillStyle = "rgba(169, 183, 208, 0.5)";
     ctx.font = '12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      "Phase 4 — Player Character Created (Press ESC for Title)",
+      "Phase 5 — Move: WASD / Arrow Keys  •  ESC: Title",
       LOGICAL_WIDTH / 2,
       LOGICAL_HEIGHT - 28
     );
@@ -695,16 +788,62 @@
   function startGame() {
     if (gameState.screen === "TITLE") {
       gameState.screen = "PLAYING";
+      player.resetPosition();
+    }
+  }
+
+  function setMovementKey(code, isPressed) {
+    switch (code) {
+      case "ArrowLeft":
+      case "KeyA":
+        keys.left = isPressed;
+        return true;
+      case "ArrowRight":
+      case "KeyD":
+        keys.right = isPressed;
+        return true;
+      case "ArrowUp":
+      case "KeyW":
+        keys.up = isPressed;
+        return true;
+      case "ArrowDown":
+      case "KeyS":
+        keys.down = isPressed;
+        return true;
+      default:
+        return false;
     }
   }
 
   canvas.addEventListener("click", startGame);
   window.addEventListener("keydown", (event) => {
+    if (setMovementKey(event.code, true)) {
+      if (gameState.screen === "PLAYING") {
+        event.preventDefault();
+      }
+      return;
+    }
+
     if (event.code === "Space" || event.code === "Enter") {
       startGame();
     } else if (event.code === "Escape" && gameState.screen === "PLAYING") {
       gameState.screen = "TITLE";
+      keys.left = false;
+      keys.right = false;
+      keys.up = false;
+      keys.down = false;
     }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    setMovementKey(event.code, false);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.left = false;
+    keys.right = false;
+    keys.up = false;
+    keys.down = false;
   });
 
   let lastTimestamp = 0;
