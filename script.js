@@ -18,7 +18,7 @@
   const LOGICAL_HEIGHT = 600;
   const ASPECT_RATIO = LOGICAL_WIDTH / LOGICAL_HEIGHT;
 
-  // Game state (Phase 1 Title Screen preserved)
+  // Game state (Phase 1 Title Screen + Phase 4 Playing view)
   const gameState = {
     screen: "TITLE",
     elapsedTime: 0,
@@ -74,6 +74,221 @@
       tint: r3 > 0.5 ? "110, 195, 255" : "242, 209, 107",
     };
   });
+
+  // Phase 4: Main Player Character ("Kinetic Alchemist")
+  const player = {
+    x: LOGICAL_WIDTH / 2,
+    y: LOGICAL_HEIGHT / 2 + 78,
+    scale: 1,
+    facing: 1,
+    hoverOffset: 0,
+    cloakWave: 0,
+    orbAngle: 0,
+    corePulse: 0,
+
+    update(dt, time) {
+      const targetX = LOGICAL_WIDTH / 2;
+      const targetY =
+        gameState.screen === "TITLE"
+          ? LOGICAL_HEIGHT / 2 + 78
+          : LOGICAL_HEIGHT / 2 + 20;
+      const targetScale = gameState.screen === "TITLE" ? 0.85 : 1.25;
+
+      // Smoothly ease position and scale between Title and Playing views
+      const lerpFactor = Math.min(1, dt * 6);
+      this.x += (targetX - this.x) * lerpFactor;
+      this.y += (targetY - this.y) * lerpFactor;
+      this.scale += (targetScale - this.scale) * lerpFactor;
+
+      // Character animations
+      this.hoverOffset = Math.sin(time * 2.4) * 6;
+      this.cloakWave = time * 3.6;
+      this.orbAngle = time * 1.9;
+      this.corePulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+    },
+
+    draw(ctx, time) {
+      ctx.save();
+      ctx.translate(this.x, this.y + this.hoverOffset);
+      ctx.scale(this.scale * this.facing, this.scale);
+
+      // 1. Arcane hover aura beneath character
+      const auraGrad = ctx.createRadialGradient(0, 34, 2, 0, 34, 34);
+      auraGrad.addColorStop(
+        0,
+        `rgba(98, 210, 255, ${(0.35 + this.corePulse * 0.25).toFixed(2)})`
+      );
+      auraGrad.addColorStop(0.5, "rgba(242, 209, 107, 0.14)");
+      auraGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 34, 32, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Orbiting kinetic orb (back half when behind character)
+      const orbX = Math.cos(this.orbAngle) * 34;
+      const orbY = -4 + Math.sin(this.orbAngle) * 10;
+      const orbInFront = Math.sin(this.orbAngle) >= 0;
+
+      if (!orbInFront) {
+        this.drawKineticOrb(ctx, orbX, orbY);
+      }
+
+      // 3. Flowing animated alchemist cloak
+      const wave1 = Math.sin(this.cloakWave) * 4;
+      const wave2 = Math.cos(this.cloakWave * 1.2) * 5;
+
+      const cloakGrad = ctx.createLinearGradient(-18, -18, 12, 32);
+      cloakGrad.addColorStop(0, "#29355c");
+      cloakGrad.addColorStop(0.6, "#1b2240");
+      cloakGrad.addColorStop(1, "#11162b");
+
+      ctx.fillStyle = cloakGrad;
+      ctx.strokeStyle = "rgba(242, 209, 107, 0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-6, -16);
+      ctx.quadraticCurveTo(-24 + wave1 * 0.5, 4, -22 + wave2, 26);
+      ctx.quadraticCurveTo(-8, 22 + wave1 * 0.4, 8 + wave1 * 0.3, 25);
+      ctx.quadraticCurveTo(14, 4, 8, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 4. Alchemical alembic vessel on back
+      ctx.save();
+      ctx.translate(-13, -2);
+      ctx.rotate(-0.18 + Math.sin(time * 2.4) * 0.04);
+      ctx.fillStyle = "rgba(18, 28, 48, 0.9)";
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 4, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing kinetic liquid inside alembic
+      const liquidGrad = ctx.createRadialGradient(-1, 3, 1, 0, 4, 6);
+      liquidGrad.addColorStop(0, "#9beeff");
+      liquidGrad.addColorStop(1, "#2fa8e0");
+      ctx.fillStyle = liquidGrad;
+      ctx.beginPath();
+      ctx.arc(0, 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Alembic neck
+      ctx.strokeStyle = "#d4af37";
+      ctx.beginPath();
+      ctx.moveTo(-2, -3);
+      ctx.lineTo(-2, -8);
+      ctx.lineTo(2, -8);
+      ctx.lineTo(2, -3);
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Character torso / tunic
+      const tunicGrad = ctx.createLinearGradient(0, -16, 0, 18);
+      tunicGrad.addColorStop(0, "#374978");
+      tunicGrad.addColorStop(1, "#1e2745");
+      ctx.fillStyle = tunicGrad;
+      ctx.beginPath();
+      ctx.roundRect(-9, -15, 18, 28, 5);
+      ctx.fill();
+
+      // Golden alchemical chest sigil & belt
+      ctx.strokeStyle = "#f2d16b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, 4);
+      ctx.lineTo(8, 4);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(110, 220, 255, ${(0.7 + this.corePulse * 0.3).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(0, -5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6. Legs / hovering boots
+      ctx.fillStyle = "#161d34";
+      ctx.beginPath();
+      ctx.roundRect(-7, 13, 5, 12, 2);
+      ctx.roundRect(2, 13, 5, 12, 2);
+      ctx.fill();
+
+      // 7. Hooded head & luminous visor
+      const hoodGrad = ctx.createLinearGradient(-10, -34, 10, -14);
+      hoodGrad.addColorStop(0, "#3d4f82");
+      hoodGrad.addColorStop(1, "#1c2442");
+      ctx.fillStyle = hoodGrad;
+      ctx.strokeStyle = "rgba(242, 209, 107, 0.65)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-11, -15);
+      ctx.quadraticCurveTo(-12, -32, 0, -35);
+      ctx.quadraticCurveTo(12, -32, 11, -15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Dark face shadow inside hood
+      ctx.fillStyle = "#0a0e1a";
+      ctx.beginPath();
+      ctx.ellipse(2, -23, 6.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing arcane eyes / visor
+      ctx.shadowColor = "#6ee6ff";
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = "#9ef0ff";
+      ctx.beginPath();
+      ctx.ellipse(4.2, -23.5, 2.4, 1.3, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 8. Front-facing arm & arcane gauntlet
+      ctx.strokeStyle = "#485d96";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(6, -10);
+      ctx.lineTo(13, -1 + Math.sin(time * 2.4) * 1.5);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f2d16b";
+      ctx.beginPath();
+      ctx.arc(13, -1 + Math.sin(time * 2.4) * 1.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orbiting kinetic orb (front half when in front of character)
+      if (orbInFront) {
+        this.drawKineticOrb(ctx, orbX, orbY);
+      }
+
+      ctx.restore();
+    },
+
+    drawKineticOrb(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      const orbGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, 11);
+      orbGlow.addColorStop(0, "#ffffff");
+      orbGlow.addColorStop(0.35, "rgba(110, 225, 255, 0.9)");
+      orbGlow.addColorStop(1, "rgba(110, 225, 255, 0)");
+
+      ctx.fillStyle = orbGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e8fbff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    },
+  };
 
   /**
    * Resizes the canvas to fit the viewport responsively while maintaining
@@ -148,7 +363,6 @@
     ctx.save();
     ctx.translate(x, y);
 
-    // Outer atmospheric halo
     const halo = ctx.createRadialGradient(0, 0, radius * 0.85, 0, 0, radius * 1.65);
     halo.addColorStop(0, glowColor);
     halo.addColorStop(1, "rgba(0, 0, 0, 0)");
@@ -157,7 +371,6 @@
     ctx.arc(0, 0, radius * 1.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // Back half of planetary ring (behind planet)
     if (hasRing) {
       ctx.save();
       ctx.rotate(ringAngle);
@@ -175,7 +388,6 @@
       ctx.restore();
     }
 
-    // Planet body with spherical lighting gradient
     const sphereGrad = ctx.createRadialGradient(
       radius * lightOffsetX,
       radius * lightOffsetY,
@@ -193,14 +405,12 @@
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle atmospheric rim highlight
     ctx.strokeStyle = glowColor;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Front half of planetary ring (in front of planet)
     if (hasRing) {
       ctx.save();
       ctx.rotate(ringAngle);
@@ -229,7 +439,6 @@
     ctx.translate(x, y);
     ctx.globalAlpha = alpha;
 
-    // Soft glow halo
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 5);
     glow.addColorStop(0, tint);
     glow.addColorStop(1, "rgba(255, 255, 255, 0)");
@@ -238,7 +447,6 @@
     ctx.arc(0, 0, radius * 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp 4-point diffraction spikes
     ctx.strokeStyle = tint;
     ctx.lineWidth = 0.8;
     const spike = radius * 3.2;
@@ -257,7 +465,6 @@
    * distant planets, glowing effects, and twinkling stars.
    */
   function drawSpaceBackground(time) {
-    // Deep space radial backdrop
     const bgGradient = ctx.createRadialGradient(
       LOGICAL_WIDTH * 0.5,
       LOGICAL_HEIGHT * 0.44,
@@ -273,7 +480,6 @@
     ctx.fillStyle = bgGradient;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Subtle breathing nebula clouds
     const pulseA = 0.85 + 0.15 * Math.sin(time * 0.6);
     const pulseB = 0.85 + 0.15 * Math.cos(time * 0.5);
 
@@ -294,7 +500,6 @@
       [1, "rgba(0, 0, 0, 0)"],
     ]);
 
-    // Twinkling stars & bright star flares
     for (const star of stars) {
       const twinkle =
         0.5 + 0.5 * Math.sin(time * star.twinkleSpeed + star.twinkleOffset);
@@ -312,8 +517,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // Distant planets framing the scene
-    // 1. Distant ringed gas giant (upper-left)
     drawPlanet({
       x: 138,
       y: 128,
@@ -326,7 +529,6 @@
       ringAngle: -0.28,
     });
 
-    // 2. Distant cyan ice moon (upper-right)
     drawPlanet({
       x: 825,
       y: 112,
@@ -339,7 +541,6 @@
       lightOffsetY: -0.3,
     });
 
-    // 3. Distant warm amber planetoid (bottom-right)
     drawPlanet({
       x: 835,
       y: 486,
@@ -352,7 +553,6 @@
       lightOffsetY: -0.38,
     });
 
-    // 4. Tiny far-off violet dwarf planet (bottom-left)
     drawPlanet({
       x: 116,
       y: 492,
@@ -363,7 +563,6 @@
       glowColor: "rgba(175, 140, 255, 0.2)",
     });
 
-    // Soft drifting cosmic motes
     for (const mote of cosmicMotes) {
       const mx =
         ((mote.x + time * mote.speedX) % LOGICAL_WIDTH + LOGICAL_WIDTH) %
@@ -372,7 +571,14 @@
         ((mote.y + time * mote.speedY) % LOGICAL_HEIGHT + LOGICAL_HEIGHT) %
         LOGICAL_HEIGHT;
 
-      const moteGlow = ctx.createRadialGradient(mx, my, 0, mx, my, mote.radius * 2.5);
+      const moteGlow = ctx.createRadialGradient(
+        mx,
+        my,
+        0,
+        mx,
+        my,
+        mote.radius * 2.5
+      );
       moteGlow.addColorStop(0, `rgba(${mote.tint}, ${mote.alpha})`);
       moteGlow.addColorStop(1, `rgba(${mote.tint}, 0)`);
 
@@ -392,14 +598,12 @@
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 2);
 
-    // Outer arcane ring
     ctx.strokeStyle = `rgba(212, 175, 55, ${0.24 + pulse * 0.14})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, 120, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner dashed ring
     ctx.save();
     ctx.rotate(time * 0.25);
     ctx.setLineDash([8, 10]);
@@ -410,7 +614,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Simple alembic diamond / triangle motif
     ctx.strokeStyle = "rgba(212, 175, 55, 0.34)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -424,15 +627,12 @@
   }
 
   /**
-   * Renders the Title Screen over the dark space-themed background.
+   * Renders the Title Screen with the animated player character preview.
    */
   function renderTitleScreen(time) {
     drawSpaceBackground(time);
+    drawEmblem(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 45, time);
 
-    // Phase 1 Decorative emblem
-    drawEmblem(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 30, time);
-
-    // Phase 1 Game Title
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -440,35 +640,72 @@
     ctx.font = 'bold 54px "Georgia", "Times New Roman", serif';
     ctx.shadowColor = "rgba(242, 209, 107, 0.38)";
     ctx.shadowBlur = 20;
-    ctx.fillText("KINETIC ALEMBIC", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 45);
+    ctx.fillText("KINETIC ALEMBIC", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 60);
 
-    // Reset shadow for crisp subtitle & prompt
     ctx.shadowBlur = 0;
 
-    // Phase 1 Subtitle
     ctx.fillStyle = "#b8c6de";
     ctx.font = '18px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
       "Transmute Motion. Master the Elements.",
       LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT / 2 + 12
+      LOGICAL_HEIGHT / 2 - 4
     );
 
-    // Phase 1 Pulsing Start Prompt
+    // Display the animated player character on the canvas
+    player.draw(ctx, time);
+
     const promptAlpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 3));
     ctx.fillStyle = `rgba(232, 226, 213, ${promptAlpha.toFixed(2)})`;
     ctx.font = '600 16px "Segoe UI", system-ui, sans-serif';
-    ctx.fillText("PRESS START TO BEGIN", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 135);
+    ctx.fillText(
+      "PRESS START TO BEGIN",
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2 + 150
+    );
 
-    // Footer label
     ctx.fillStyle = "rgba(169, 183, 208, 0.45)";
     ctx.font = '12px "Segoe UI", system-ui, sans-serif';
     ctx.fillText(
-      "Phase 3 — Space Background Design",
+      "Phase 4 — Player Character Creation",
       LOGICAL_WIDTH / 2,
       LOGICAL_HEIGHT - 28
     );
   }
+
+  /**
+   * Renders the active game canvas showcasing the player character.
+   */
+  function renderGameScreen(time) {
+    drawSpaceBackground(time);
+    player.draw(ctx, time);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(169, 183, 208, 0.5)";
+    ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(
+      "Phase 4 — Player Character Created (Press ESC for Title)",
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT - 28
+    );
+  }
+
+  // Toggle between Title Screen and Playing View
+  function startGame() {
+    if (gameState.screen === "TITLE") {
+      gameState.screen = "PLAYING";
+    }
+  }
+
+  canvas.addEventListener("click", startGame);
+  window.addEventListener("keydown", (event) => {
+    if (event.code === "Space" || event.code === "Enter") {
+      startGame();
+    } else if (event.code === "Escape" && gameState.screen === "PLAYING") {
+      gameState.screen = "TITLE";
+    }
+  });
 
   let lastTimestamp = 0;
 
@@ -476,13 +713,16 @@
     if (!lastTimestamp) {
       lastTimestamp = timestamp;
     }
-    const deltaSeconds = (timestamp - lastTimestamp) / 1000;
+    const deltaSeconds = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
 
     gameState.elapsedTime += deltaSeconds;
+    player.update(deltaSeconds, gameState.elapsedTime);
 
     if (gameState.screen === "TITLE") {
       renderTitleScreen(gameState.elapsedTime);
+    } else {
+      renderGameScreen(gameState.elapsedTime);
     }
 
     requestAnimationFrame(gameLoop);
