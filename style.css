@@ -23,18 +23,20 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(circle at center, #161b28 0%, #0b0d13 75%);
+  background: radial-gradient(circle at 50% 40%, #0f1629 0%, #05070e 78%);
 }
 
 #gameCanvas {
   display: block;
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
-  aspect-ratio: 960 / 600;
-  background-color: #10141f;
+  background-color: #05070e;
   border: 1px solid rgba(212, 175, 55, 0.35);
   border-radius: 8px;
   box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.65),
-    0 0 32px rgba(212, 175, 55, 0.08);
+    0 20px 50px rgba(0, 0, 0, 0.75),
+    0 0 36px rgba(72, 128, 255, 0.12),
+    0 0 24px rgba(212, 175, 55, 0.08);
 }
